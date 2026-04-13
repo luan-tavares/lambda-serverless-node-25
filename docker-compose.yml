@@ -1,0 +1,21 @@
+services:
+  lambda-dev:
+    build:
+      context: .
+    environment:
+      - LAMBDA_TASK_ROOT=/var/task
+      - LAMBDA_RUNTIME_DIR=/var/runtime
+      - AWS_EXECUTION_ENV=AWS_Lambda_Image
+      - _HANDLER=/var/runtime/bootstrap
+    volumes:
+      # Monta o projeto inteiro como /var/task (código da função Lambda)
+      - ./src:/var/task
+      - node_modules:/var/task/node_modules
+    ports:
+      - "9001:9001"  # caso seu bootstrap use HTTP para teste local
+    command: [
+      "nodemon", "/var/task/runtime/bootstrap_dev.js"
+    ]
+
+volumes:
+  node_modules:

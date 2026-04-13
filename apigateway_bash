@@ -1,0 +1,90 @@
+#!/bin/bash
+set -e
+
+# Variáveis
+imageName="lambda-image"
+functionName="lambda-http"
+region="sa-east-1"
+accountId="196191449462"
+roleArn="arn:aws:iam::${accountId}:role/aaa-sa-east-1-lambda-role"
+image="${accountId}.dkr.ecr.${region}.amazonaws.com/${imageName}:latest"
+apiName="lambda-http-api"
+
+# (1) Criar repositório no ECR (ignora se já existir)
+aws ecr create-repository --repository-name "$imageName" --profile luan || true
+
+# (2) Build da imagem e push
+docker build -f ./Dockerfile -t "$imageName:latest" .
+docker tag "$imageName:latest" "$image"
+docker push "$image"
+
+# (3) Criar ou atualizar função Lambda
+if ! aws lambda get-function --function-name "$functionName" --profile luan > /dev/null 2>&1; then
+    echo "🔧 Criando função $functionName..."
+    aws lambda create-function \
+        --function-name "$functionName" \
+        --package-type Image \
+        --code ImageUri="$image" \
+        --timeout 60 \
+        --memory-size 256 \
+        --role "$roleArn" \
+        --profile luan
+else
+    echo "🔄 Atualizando função $functionName..."
+    aws lambda update-function-code \
+        --function-name "$functionName" \
+        --image-uri "$image" \
+        --profile luan
+fi
+
+# (4) Criar API Gateway HTTP se necessário
+API_ID=$(aws apigatewayv2 get-apis --profile luan --query "Items[?Name=='$apiName'].ApiId" --output text)
+
+if [ -z "$API_ID" ]; then
+    echo "🌐 Criando API Gateway $apiName..."
+    API_ID=$(aws apigatewayv2 create-api \
+        --name "$apiName" \
+        --protocol-type HTTP \
+        --profile luan \
+        --query 'ApiId' --output text)
+else
+    echo "✅ API Gateway $apiName já existe: $API_ID"
+fi
+
+# (5) Criar integração com Lambda
+INTEGRATION_ID=$(aws apigatewayv2 create-integration \
+    --api-id "$API_ID" \
+    --integration-type AWS_PROXY \
+    --integration-uri "arn:aws:lambda:${region}:${accountId}:function:${functionName}" \
+    --payload-format-version "2.0" \
+    --profile luan \
+    --query 'IntegrationId' --output text)
+
+# (6) Criar rota ANY /{proxy+}
+aws apigatewayv2 create-route \
+    --api-id "$API_ID" \
+    --route-key "ANY /{proxy+}" \
+    --target "integrations/$INTEGRATION_ID" \
+    --profile luan || true
+
+# (7) Criar stage de deploy
+aws apigatewayv2 create-stage \
+    --api-id "$API_ID" \
+    --stage-name '$default' \
+    --auto-deploy \
+    --profile luan || true
+
+# (8) Permitir invocação da Lambda pela API Gateway
+aws lambda add-permission \
+  --function-name "$functionName" \
+  --statement-id apigw-any-trigger \
+  --action lambda:InvokeFunction \
+  --principal apigateway.amazonaws.com \
+  --source-arn "arn:aws:execute-api:${region}:${accountId}:${API_ID}/*/*/*" \
+  --profile luan || true
+
+# (9) URL final
+URL="https://${API_ID}.execute-api.${region}.amazonaws.com"
+echo "✅ Implantação concluída!"
+echo "🌐 Endpoint base: $URL"
+echo "📣 Teste ex: curl $URL/ping"
