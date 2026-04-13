@@ -5,6 +5,33 @@ FROM node:25-slim
 
 RUN apt update && apt install -y  curl
 
+RUN apt-get update && apt-get install -y \
+    libnspr4 \
+    libnss3 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxkbcommon0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxrandr2 \
+    libgbm1 \
+    libasound2 \
+    libpangocairo-1.0-0 \
+    libpango-1.0-0 \
+    libcairo2 \
+    libatspi2.0-0 \
+    libgtk-3-0 \
+    fonts-liberation \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update && apt-get install -y \
+    fonts-noto-color-emoji \
+    && rm -rf /var/lib/apt/lists/*
+
 
 # Criar diretórios esperados pelo Lambda
 RUN mkdir -p /var/runtime /var/task /tmp/storage \

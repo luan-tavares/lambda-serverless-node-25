@@ -10,7 +10,7 @@ services:
     volumes:
       # Monta o projeto inteiro como /var/task (código da função Lambda)
       - ./src:/var/task
-      - node_modules:/var/task/node_modules
+      - node_modules_2:/var/task/node_modules
     ports:
       - "9001:9001"  # caso seu bootstrap use HTTP para teste local
     command: [
@@ -18,4 +18,4 @@ services:
     ]
 
 volumes:
-  node_modules:
+  node_modules_2:

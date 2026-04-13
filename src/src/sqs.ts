@@ -22,7 +22,7 @@ export default async function (payload: Payload, context: Context) {
             return { batchItemFailures: [] };
         }
 
-        console.error(`🧮 Batch: ${records.length} records`);
+        // console.error(`🧮 Batch: ${records.length} records`);
 
         const TOTAL_TIMEOUT_MS = context.getRemainingTimeInMillis() || 10000;
         const GORDURA_PCT = 0.15;
@@ -74,6 +74,8 @@ export default async function (payload: Payload, context: Context) {
 }
 
 async function processar(record: RecordData) {
-    if (record.body.includes('fail')) throw new Error('Erro simulado');
-    await new Promise(res => setTimeout(res, 300 + Math.random() * 100));
+    if (record.body.includes('fail')) {
+        throw new Error('Erro simulado');
+    }
+    await handler(record.body);
 }

@@ -1,3 +1,5 @@
+import { handler } from "../lambdas/converthtltopdf.js";
+
 export default async function (payload, context) {
     try {
         const event = payload || {};
@@ -6,7 +8,7 @@ export default async function (payload, context) {
             console.error('⚠️ Nenhum recorde encontrado.');
             return { batchItemFailures: [] };
         }
-        console.error(`🧮 Batch: ${records.length} records`);
+        // console.error(`🧮 Batch: ${records.length} records`);
         const TOTAL_TIMEOUT_MS = context.getRemainingTimeInMillis() || 10000;
         const GORDURA_PCT = 0.15;
         const GORDURA_MINIMA_MS = 2000;
@@ -50,7 +52,8 @@ export default async function (payload, context) {
     }
 }
 async function processar(record) {
-    if (record.body.includes('fail'))
+    if (record.body.includes('fail')) {
         throw new Error('Erro simulado');
-    await new Promise(res => setTimeout(res, 300 + Math.random() * 100));
+    }
+    await handler(record.body);
 }
